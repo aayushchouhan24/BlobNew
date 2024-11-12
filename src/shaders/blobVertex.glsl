@@ -11,7 +11,7 @@ uniform float uWrappedStrength;
 
 attribute vec3 tangent;
 
-#include ../noise/simplexNoise4d.glsl
+#include simplexNoise4d.glsl
 
 float getBlob(vec3 position) {
 
