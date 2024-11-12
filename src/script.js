@@ -153,13 +153,13 @@ window.addEventListener('resize', () => {
 })
 
 
-loadingManager()
+loaderSetup()
 addLights()
 setupGUI()
 tick()
 wheelMove()
 
-function loadingManager() {
+function loaderSetup() {
     const loader = document.getElementById('loader')
     loadingManager.onProgress = (_, loaded, total) => loadingProgress = (loaded / total) * 100
     loadingManager.onLoad = () => {
