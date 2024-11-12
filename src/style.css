@@ -114,3 +114,14 @@ nav div {
   left: 50%;
   transform: translate(-50%, 0%);
 }
+
+.fade {
+  opacity: 0;
+  animation: fadeIn 3s 2s forwards;
+}
+
+@keyframes fadeIn {
+  to {
+    opacity: 1;
+  }
+}

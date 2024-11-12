@@ -32,351 +32,314 @@ const blobs = [
     },
 ]
 
-class Experience {
-    constructor() {
-        this.current = 0
-        this.isAnimating = false
-        this.activeGradient = blobs[this.current].config.map
-        this.activeBackground = new THREE.Color('#141518')
+const DEBUG = true
+const debugObject = { copyConfig: copyConfig }
 
-        this.loadingProgress = 0
-        this.loadingManager = new THREE.LoadingManager()
-        this.loaderSetup()
+let currentBlob = 0
+let isAnimating = false
 
-        this.clock = new THREE.Clock()
-        this.scene = new THREE.Scene()
-        this.scene.background = new THREE.Color(this.activeBackground)
-        this.scene.visible = false
+let activeGradient = blobs[0].config.map
+const activeBackground = new THREE.Color('#141518')
 
-        this.camera = this.createCamera()
-        this.renderer = this.createRenderer()
-        // this.controls = this.createControls()
+let loadingProgress = 0
+const loadingManager = new THREE.LoadingManager()
 
-        this.spotLights = this.addLights()
+const clock = new THREE.Clock()
 
-        this.uniforms = this.createUniforms()
-        this.gradients = this.loadGradients()
-        this.blobMaterial = this.createBlobMaterial()
-        this.blob = this.createBlob()
+const scene = new THREE.Scene()
+scene.background = activeBackground
+scene.visible = false
 
-        this.textMaterial = this.createTextMaterial()
-        this.textObjects = this.createTextObjects()
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 1000)
+camera.position.set(0, 0, 5)
+scene.add(camera)
 
-        this.setupGUI()
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, manager: loadingManager })
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1
+renderer.setSize(innerWidth, innerHeight)
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+document.body.appendChild(renderer.domElement)
 
-        this.tick()
-        this.wheelMove()
-        this.windowResize()
-    }
+const textureLoader = new THREE.TextureLoader(loadingManager)
 
-    loaderSetup = () => {
-        const loader = document.getElementById('loader')
-        this.loadingManager.onProgress = (_, loaded, total) => this.loadingProgress = (loaded / total) * 100
-        this.loadingManager.onLoad = () => {
-            gsap.to(loader, { opacity: 0, scale: 0, ease: 'expo.inOut', duration: 1, onComplete: () => loader.remove() })
-            gsap.to(this.blob.scale, { x: 1, y: 1, z: 1, duration: 1.4 })
-            gsap.to(this.blobMaterial.color, { r: 1, g: 1, b: 1, duration: 1.4, ease: 'power4.in' })
+const gradients = {
+    cd: textureLoader.load('./gradients/cd.png'),
+    cosmicFusion: textureLoader.load('./gradients/cosmic-fusion.png'),
+    deepOcean: textureLoader.load('./gradients/deep-ocean.png'),
+    foil: textureLoader.load('./gradients/foil.png'),
+    halloween: textureLoader.load('./gradients/halloween.png'),
+    hologram: textureLoader.load('./gradients/hologram.png'),
+    imaginarium: textureLoader.load('./gradients/imaginarium.png'),
+    iridescent: textureLoader.load('./gradients/iridescent.png'),
+    luckyDay: textureLoader.load('./gradients/lucky-day.png'),
+    passion: textureLoader.load('./gradients/passion.png'),
+    pinkFloyd: textureLoader.load('./gradients/pink-floyd.png'),
+    purpleRain: textureLoader.load('./gradients/purple-rain.png'),
+    rainbow: textureLoader.load('./gradients/rainbow.png'),
+    sirens: textureLoader.load('./gradients/sirens.png'),
+    sunsetVibes: textureLoader.load('./gradients/sunset-vibes.png'),
+    synthwave: textureLoader.load('./gradients/synthwave.png'),
+    white: textureLoader.load('./gradients/white.png'),
+}
 
-            const background = new THREE.Color(blobs[this.current].background)
-            gsap.to(this.scene.background, { r: background.r, g: background.g, b: background.b, duration: 1.4, ease: 'expo.inOut' })
+const uniforms = {
+    uTime: { value: 0 },
+    uPositionFrequency: { value: 1 },
+    uTimeFrequency: { value: 0.4 },
+    uStrength: { value: 0.3 },
+    uWrappedPositionFrequency: { value: 0.5 },
+    uWrappedTimeFrequency: { value: 0.12 },
+    uWrappedStrength: { value: .7 },
+}
 
-            this.updateBlob(blobs[this.current].config)
-            this.scene.visible = true
-        }
-    }
+const blobMaterial = new CustomShaderMaterial({
+    baseMaterial: THREE.MeshPhysicalMaterial,
+    vertexShader: blobVertex,
+    uniforms: uniforms,
+    manager: loadingManager,
+    color: new THREE.Color('black'),
+    metalness: 1
+})
 
-    createCamera = () => {
-        const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 1000)
-        camera.position.set(0, 0, 5)
-        this.scene.add(camera)
-        return camera
-    }
+const geometry = mergeVertices(new THREE.IcosahedronGeometry(1, 128))
+geometry.computeTangents()
 
-    createRenderer = () => {
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, manager: this.loadingManager })
-        renderer.toneMapping = THREE.ACESFilmicToneMapping
-        renderer.toneMappingExposure = 1
-        renderer.setSize(innerWidth, innerHeight)
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-        document.body.appendChild(renderer.domElement)
-        return renderer
-    }
+const blob = new THREE.Mesh(geometry, blobMaterial)
+blob.scale.set(0, 0, 0)
+scene.add(blob)
 
-    createControls = () => {
-        const controls = new OrbitControls(this.camera, this.renderer.domElement)
-        controls.enableZoom = false
-        controls.enablePan = false
-        controls.enableDamping = true
-        return controls
-    }
+const textMaterial = new THREE.ShaderMaterial({
+    fragmentShader: 'void main(){gl_FragColor = vec4(1.0);}',
+    vertexShader: textVertex,
+    transparent: true,
+    side: THREE.DoubleSide,
+    uniforms: {
+        direction: { value: 1 },
+        progress: { value: 0.0 },
+        color: { value: new THREE.Color(0xffffff) },
+        opacity: { value: 1.0 }
+    },
+})
 
-    addLights = () => {
-        new RGBELoader(this.loadingManager).load('./peppermint_powerplants_1k.hdr', environmentMap => {
-            environmentMap.mapping = THREE.EquirectangularReflectionMapping
-            this.blobMaterial.envMap = environmentMap
-            this.blobMaterial.envMapIntensity = .5
-        })
+const textObjects = blobs.map((blob, index) => {
+    const myText = new Text()
+    myText.text = blob.name
+    myText.font = 'aften_screen.woff'
+    myText.anchorX = "center"
+    myText.anchorY = "middle"
+    myText.color = "white"
+    myText.fontSize = innerWidth / 4000
+    myText.letterSpacing = -0.06
+    myText.position.set(0, 0, 2)
+    if (index != 0) myText.scale.set(0, 0, 0)
+    myText.material = textMaterial
+    myText.glyphGeometryDetail = 20
+    scene.add(myText)
+    return myText
+})
 
-        const spotLight1 = this.createSpotLight('#0000FF', 5.00, 20, .22, new THREE.Vector3(1.33, -.27, 7.13))
-        const spotLight2 = this.createSpotLight('#FFFF00', 0.70, 9.53, 0.31, new THREE.Vector3(-2.80, -6.67, 5.73))
-        const spotLight3 = this.createSpotLight('#7600FF', 5.00, 8.20, 1.57, new THREE.Vector3(1.33, -0.27, 7.13))
 
-        return [spotLight1, spotLight2, spotLight3]
-    }
 
-    createSpotLight = (color, intensity, distance, angle, position, helper = false) => {
-        const spotLight = new THREE.SpotLight(color, intensity, distance, angle, 1, 0)
-        spotLight.position.copy(position)
-        this.scene.add(spotLight)
-        if (helper) this.scene.add(new THREE.SpotLightHelper(spotLight, color))
-        return spotLight
-    }
 
-    createUniforms = () => ({
-        uTime: { value: 0 },
-        uPositionFrequency: { value: 1 },
-        uTimeFrequency: { value: 0.4 },
-        uStrength: { value: 0.3 },
-        uWrappedPositionFrequency: { value: 0.5 },
-        uWrappedTimeFrequency: { value: 0.12 },
-        uWrappedStrength: { value: .7 },
+window.addEventListener('resize', () => {
+    textObjects.forEach(text => {
+        text.fontSize = innerWidth / 4000
     })
+    camera.aspect = innerWidth / innerHeight
+    camera.updateProjectionMatrix()
+    renderer.setSize(innerWidth, innerHeight)
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+})
 
-    loadGradients = () => {
-        const textureLoader = new THREE.TextureLoader(this.loadingManager)
-        return {
-            cd: textureLoader.load('./gradients/cd.png'),
-            cosmicFusion: textureLoader.load('./gradients/cosmic-fusion.png'),
-            deepOcean: textureLoader.load('./gradients/deep-ocean.png'),
-            foil: textureLoader.load('./gradients/foil.png'),
-            halloween: textureLoader.load('./gradients/halloween.png'),
-            hologram: textureLoader.load('./gradients/hologram.png'),
-            imaginarium: textureLoader.load('./gradients/imaginarium.png'),
-            iridescent: textureLoader.load('./gradients/iridescent.png'),
-            luckyDay: textureLoader.load('./gradients/lucky-day.png'),
-            passion: textureLoader.load('./gradients/passion.png'),
-            pinkFloyd: textureLoader.load('./gradients/pink-floyd.png'),
-            purpleRain: textureLoader.load('./gradients/purple-rain.png'),
-            rainbow: textureLoader.load('./gradients/rainbow.png'),
-            sirens: textureLoader.load('./gradients/sirens.png'),
-            sunsetVibes: textureLoader.load('./gradients/sunset-vibes.png'),
-            synthwave: textureLoader.load('./gradients/synthwave.png'),
-            white: textureLoader.load('./gradients/white.png'),
-        }
-    }
 
-    createBlobMaterial = () => new CustomShaderMaterial({
-        baseMaterial: THREE.MeshPhysicalMaterial,
-        vertexShader: blobVertex,
-        uniforms: this.uniforms,
-        manager: this.loadingManager,
-        color: new THREE.Color('black'),
-        metalness: 1
-    })
+loadingManager()
+addLights()
+setupGUI()
+tick()
+wheelMove()
 
-    createBlob = () => {
-        const geometry = mergeVertices(new THREE.IcosahedronGeometry(1, 128))
-        geometry.computeTangents()
-        const blob = new THREE.Mesh(geometry, this.blobMaterial)
-        blob.scale.set(0, 0, 0)
-        this.scene.add(blob)
-        return blob
-    }
+function loadingManager() {
+    const loader = document.getElementById('loader')
+    loadingManager.onProgress = (_, loaded, total) => loadingProgress = (loaded / total) * 100
+    loadingManager.onLoad = () => {
+        gsap.to(loader, { opacity: 0, scale: 0, ease: 'expo.inOut', duration: 1, onComplete: () => loader.remove() })
+        gsap.to(blob.scale, { x: 1, y: 1, z: 1, duration: 1.4 })
+        gsap.to(blobMaterial.color, { r: 1, g: 1, b: 1, duration: 1.4, ease: 'power4.in' })
 
-    createTextObjects = () => {
+        const background = new THREE.Color(blobs[currentBlob].background)
+        gsap.to(scene.background, { r: background.r, g: background.g, b: background.b, duration: 1.4, ease: 'expo.inOut' })
 
-        return blobs.map((blob, index) => {
-            const myText = new Text()
-            myText.text = blob.name
-            myText.font = 'aften_screen.woff'
-            myText.anchorX = "center"
-            myText.anchorY = "middle"
-            myText.color = "white"
-            myText.fontSize = innerWidth / 4000
-            myText.letterSpacing = -0.06
-            myText.position.set(0, 0, 2)
-            if (index != 0) myText.scale.set(0, 0, 0)
-            myText.material = this.textMaterial
-            myText.glyphGeometryDetail = 20
-            this.scene.add(myText)
-            return myText
-        })
-    }
-
-    createTextMaterial = () => new THREE.ShaderMaterial({
-        fragmentShader: 'void main(){gl_FragColor = vec4(1.0);}',
-        vertexShader: textVertex,
-        transparent: true,
-        side: THREE.DoubleSide,
-        uniforms: {
-            direction: { value: 1 },
-            progress: { value: 0.0 },
-            color: { value: new THREE.Color(0xffffff) },
-            opacity: { value: 1.0 }
-        },
-
-    })
-
-    setupGUI = () => {
-        const gui = new GUI({ width: 325 })
-        gui.hide()
-
-        gui.add(this, 'copyConfig').name('Copy Config')
-
-        const wobbleFolder = gui.addFolder('Wobble').close()
-        wobbleFolder.add(this.uniforms.uPositionFrequency, 'value', 0, 2, 0.001).name('Position Frequency')
-        wobbleFolder.add(this.uniforms.uTimeFrequency, 'value', 0, 2, 0.001).name('Time Frequency')
-        wobbleFolder.add(this.uniforms.uStrength, 'value', 0, 2, 0.001).name('Strength')
-
-        const wrappedWobbleFolder = gui.addFolder('Wrapped Wobble').close()
-        wrappedWobbleFolder.add(this.uniforms.uWrappedPositionFrequency, 'value', 0, 2, 0.001).name('Wrapped Position Frequency')
-        wrappedWobbleFolder.add(this.uniforms.uWrappedTimeFrequency, 'value', 0, 2, 0.001).name('Wrapped Time Frequency')
-        wrappedWobbleFolder.add(this.uniforms.uWrappedStrength, 'value', 0, 2, 0.001).name('Wrapped Strength')
-
-        const materialFolder = gui.addFolder('Material').close()
-        materialFolder.add({ map: 'white' }, 'map', Object.keys(this.gradients)).name('Texture').onChange(value => {
-            this.blobMaterial.map = this.gradients[value]
-            this.activeGradient = value
-            this.blobMaterial.needsUpdate = true
-        })
-        materialFolder.add(this.blobMaterial, 'roughness', 0, 1, 0.001).name('Roughness')
-        materialFolder.add(this.blobMaterial, 'metalness', 0, 1, 0.001).name('Metalness')
-        materialFolder.add(this.blobMaterial, 'envMapIntensity', 0, 2, 0.001).name('Env Map')
-        materialFolder.add(this.blobMaterial, 'clearcoat', 0, 1, 0.001).name('Clearcoat')
-        materialFolder.add(this.blobMaterial, 'clearcoatRoughness', 0, 1, 0.001).name('Clearcoat Roughness')
-        materialFolder.add(this.blobMaterial, 'transmission', 0, 1, 0.001).name('Transmission')
-        materialFolder.add(this.blobMaterial, 'flatShading').name('Flat Shading')
-        materialFolder.add(this.blobMaterial, 'wireframe').name('Wireframe')
-
-    }
-
-    tick = () => {
-        this.uniforms.uTime.value += this.clock.getDelta()
-        this.renderer.render(this.scene, this.camera)
-
-        const loader = document.querySelector('#loader p')
-        if (loader) loader.innerText = `Loading: ${Math.round(this.loadingProgress)}%`
-
-        window.requestAnimationFrame(this.tick)
-    }
-
-    wheelMove = (event) => {
-        window.addEventListener('wheel', (event) => {
-            if (this.isAnimating) return
-            this.isAnimating = true
-            const direction = Math.sign(event.deltaY)
-            const next = (this.current + direction + this.textObjects.length) % this.textObjects.length
-
-            const updateTextUniforms = (text, dir, progress) => {
-                text.material.uniforms.progress.value = progress
-                text.material.uniforms.direction.value = dir
-            }
-
-            const animateText = (text, xPosition, progressValue, duration) => {
-                gsap.to(text.material.uniforms.progress, { value: progressValue, duration })
-                gsap.to(text.position, { x: xPosition, duration })
-            }
-
-            const nextText = this.textObjects[next]
-            const currentText = this.textObjects[this.current]
-
-            updateTextUniforms(nextText, direction, 0)
-            nextText.position.x = direction * 3.5
-            nextText.scale.set(1, 1, 1)
-
-            updateTextUniforms(currentText, direction, 0)
-
-            animateText(currentText, -direction * 3.5, 0.5, 1)
-            animateText(nextText, 0, 0.5, 1)
-
-            gsap.to(currentText.material.uniforms.progress, {
-                value: 0.5,
-                duration: 1,
-                onComplete: () => this.isAnimating = false
-            })
-
-            gsap.to(this.blob.rotation, {
-                y: this.blob.rotation.y + Math.PI * 4 * -direction,
-                ease: 'expo',
-                duration: 1,
-            })
-
-            gsap.to(this.scene.background, {
-                r: new THREE.Color(blobs[next].background).r,
-                g: new THREE.Color(blobs[next].background).g,
-                b: new THREE.Color(blobs[next].background).b,
-                duration: 1,
-            })
-
-            this.current = next
-            this.updateBlob(blobs[next].config)
-        })
-    }
-
-    windowResize = () => {
-        window.addEventListener('resize', () => {
-            this.textObjects.forEach(text => {
-                text.fontSize = innerWidth / 4000
-            })
-            this.camera.aspect = innerWidth / innerHeight
-            this.camera.updateProjectionMatrix()
-            this.renderer.setSize(innerWidth, innerHeight)
-            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-        })
-    }
-
-    updateBlob = (config) => {
-        const progressBar = document.querySelector('.progress-bar .progress')
-        if (this.current == 0) gsap.fromTo(progressBar, { scaleX: 0 }, { scaleX: (this.current + 1) / this.textObjects.length, duration: 1 })
-        else gsap.to(progressBar, { scaleX: (this.current + 1) / this.textObjects.length, duration: 1 })
-
-        if (config.positionFrequency !== undefined) gsap.to(this.blobMaterial.uniforms.uPositionFrequency, { value: config.positionFrequency, duration: 1 })
-        if (config.timeFrequency !== undefined) gsap.to(this.blobMaterial.uniforms.uTimeFrequency, { value: config.timeFrequency, duration: 1 })
-        if (config.strength !== undefined) gsap.to(this.blobMaterial.uniforms.uStrength, { value: config.strength, duration: 1 })
-        if (config.wrappedPositionFrequency !== undefined) gsap.to(this.blobMaterial.uniforms.uWrappedPositionFrequency, { value: config.wrappedPositionFrequency, duration: 1 })
-        if (config.wrappedTimeFrequency !== undefined) gsap.to(this.blobMaterial.uniforms.uWrappedTimeFrequency, { value: config.wrappedTimeFrequency, duration: 1 })
-        if (config.wrappedStrength !== undefined) gsap.to(this.blobMaterial.uniforms.uWrappedStrength, { value: config.wrappedStrength, duration: 1 })
-
-        if (config.roughness !== undefined) gsap.to(this.blobMaterial, { roughness: config.roughness, duration: 1 })
-        if (config.metalness !== undefined) gsap.to(this.blobMaterial, { metalness: config.metalness, duration: 1 })
-        if (config.envMapIntensity !== undefined) gsap.to(this.blobMaterial, { envMapIntensity: config.envMapIntensity, duration: 1 })
-        if (config.clearcoat !== undefined) gsap.to(this.blobMaterial, { clearcoat: config.clearcoat, duration: 1 })
-        if (config.clearcoatRoughness !== undefined) gsap.to(this.blobMaterial, { clearcoatRoughness: config.clearcoatRoughness, duration: 1 })
-        if (config.transmission !== undefined) gsap.to(this.blobMaterial, { transmission: config.transmission, duration: 1 })
-
-        setTimeout(() => {
-            if (config.flatShading !== undefined) this.blobMaterial.flatShading = config.flatShading
-            if (config.wireframe !== undefined) this.blobMaterial.wireframe = config.wireframe
-            if (config.map !== undefined) {
-                this.blobMaterial.map = this.gradients[config.map]
-                this.activeGradient = config.map
-                this.blobMaterial.needsUpdate = true
-            }
-        }, .4)
-    }
-
-    copyConfig = () => {
-        const config = {
-            positionFrequency: this.blobMaterial.uniforms.uPositionFrequency.value,
-            timeFrequency: this.blobMaterial.uniforms.uTimeFrequency.value,
-            strength: this.blobMaterial.uniforms.uStrength.value,
-            wrappedPositionFrequency: this.blobMaterial.uniforms.uWrappedPositionFrequency.value,
-            wrappedTimeFrequency: this.blobMaterial.uniforms.uWrappedTimeFrequency.value,
-            wrappedStrength: this.blobMaterial.uniforms.uWrappedStrength.value,
-
-            roughness: this.blobMaterial.roughness,
-            metalness: this.blobMaterial.metalness,
-            envMapIntensity: this.blobMaterial.envMapIntensity,
-            clearcoat: this.blobMaterial.clearcoat,
-            clearcoatRoughness: this.blobMaterial.clearcoatRoughness,
-            transmission: this.blobMaterial.transmission,
-            flatShading: this.blobMaterial.flatShading,
-            wireframe: this.blobMaterial.wireframe,
-            map: this.activeGradient,
-        }
-
-        navigator.clipboard.writeText(JSON.stringify(config))
+        updateBlob(blobs[currentBlob].config)
+        scene.visible = true
     }
 }
 
-new Experience()
+function addLights() {
+    new RGBELoader(loadingManager).load('./peppermint_powerplants_1k.hdr', environmentMap => {
+        environmentMap.mapping = THREE.EquirectangularReflectionMapping
+        blobMaterial.envMap = environmentMap
+        blobMaterial.envMapIntensity = .5
+    })
+
+    createSpotLight('#0000FF', 5.00, 20, .22, new THREE.Vector3(1.33, -.27, 7.13))
+    createSpotLight('#FFFF00', 0.70, 9.53, 0.31, new THREE.Vector3(-2.80, -6.67, 5.73))
+    createSpotLight('#7600FF', 5.00, 8.20, 1.57, new THREE.Vector3(1.33, -0.27, 7.13))
+}
+
+function createSpotLight(color, intensity, distance, angle, position, helper = false) {
+    const spotLight = new THREE.SpotLight(color, intensity, distance, angle, 1, 0)
+    spotLight.position.copy(position)
+    scene.add(spotLight)
+    if (helper) scene.add(new THREE.SpotLightHelper(spotLight, color))
+    return spotLight
+}
+
+function setupGUI() {
+    const gui = new GUI({ width: 325 })
+    !DEBUG && gui.hide()
+
+    gui.add(debugObject, 'copyConfig').name('Copy Config')
+
+    const wobbleFolder = gui.addFolder('Wobble').close()
+    wobbleFolder.add(uniforms.uPositionFrequency, 'value', 0, 2, 0.001).name('Position Frequency')
+    wobbleFolder.add(uniforms.uTimeFrequency, 'value', 0, 2, 0.001).name('Time Frequency')
+    wobbleFolder.add(uniforms.uStrength, 'value', 0, 2, 0.001).name('Strength')
+
+    const wrappedWobbleFolder = gui.addFolder('Wrapped Wobble').close()
+    wrappedWobbleFolder.add(uniforms.uWrappedPositionFrequency, 'value', 0, 2, 0.001).name('Wrapped Position Frequency')
+    wrappedWobbleFolder.add(uniforms.uWrappedTimeFrequency, 'value', 0, 2, 0.001).name('Wrapped Time Frequency')
+    wrappedWobbleFolder.add(uniforms.uWrappedStrength, 'value', 0, 2, 0.001).name('Wrapped Strength')
+
+    const materialFolder = gui.addFolder('Material').close()
+    materialFolder.add({ map: 'white' }, 'map', Object.keys(gradients)).name('Texture').onChange(value => {
+        blobMaterial.map = gradients[value]
+        activeGradient = value
+        blobMaterial.needsUpdate = true
+    })
+    materialFolder.add(blobMaterial, 'roughness', 0, 1, 0.001).name('Roughness')
+    materialFolder.add(blobMaterial, 'metalness', 0, 1, 0.001).name('Metalness')
+    materialFolder.add(blobMaterial, 'envMapIntensity', 0, 2, 0.001).name('Env Map')
+    materialFolder.add(blobMaterial, 'clearcoat', 0, 1, 0.001).name('Clearcoat')
+    materialFolder.add(blobMaterial, 'clearcoatRoughness', 0, 1, 0.001).name('Clearcoat Roughness')
+    materialFolder.add(blobMaterial, 'transmission', 0, 1, 0.001).name('Transmission')
+    materialFolder.add(blobMaterial, 'flatShading').name('Flat Shading')
+    materialFolder.add(blobMaterial, 'wireframe').name('Wireframe')
+}
+
+function wheelMove() {
+    window.addEventListener('wheel', (event) => {
+        if (isAnimating) return
+        isAnimating = true
+        const direction = Math.sign(event.deltaY)
+        const next = (currentBlob + direction + textObjects.length) % textObjects.length
+
+        const updateTextUniforms = (text, dir, progress) => {
+            text.material.uniforms.progress.value = progress
+            text.material.uniforms.direction.value = dir
+        }
+
+        const animateText = (text, xPosition, progressValue, duration) => {
+            gsap.to(text.material.uniforms.progress, { value: progressValue, duration })
+            gsap.to(text.position, { x: xPosition, duration })
+        }
+
+        const nextText = textObjects[next]
+        const currentText = textObjects[currentBlob]
+
+        updateTextUniforms(nextText, direction, 0)
+        nextText.position.x = direction * 3.5
+        nextText.scale.set(1, 1, 1)
+
+        updateTextUniforms(currentText, direction, 0)
+
+        animateText(currentText, -direction * 3.5, 0.5, 1)
+        animateText(nextText, 0, 0.5, 1)
+
+        gsap.to(currentText.material.uniforms.progress, {
+            value: 0.5,
+            duration: 1,
+            onComplete: () => isAnimating = false
+        })
+
+        gsap.to(blob.rotation, {
+            y: blob.rotation.y + Math.PI * 4 * -direction,
+            ease: 'expo',
+            duration: 1,
+        })
+
+        gsap.to(scene.background, {
+            r: new THREE.Color(blobs[next].background).r,
+            g: new THREE.Color(blobs[next].background).g,
+            b: new THREE.Color(blobs[next].background).b,
+            duration: 1,
+        })
+
+        currentBlob = next
+        updateBlob(blobs[next].config)
+    })
+}
+
+function updateBlob(config) {
+    const progressBar = document.querySelector('.progress-bar .progress')
+    if (currentBlob == 0) gsap.fromTo(progressBar, { scaleX: 0 }, { scaleX: (currentBlob + 1) / textObjects.length, duration: 1 })
+    else gsap.to(progressBar, { scaleX: (currentBlob + 1) / textObjects.length, duration: 1 })
+
+    if (config.positionFrequency !== undefined) gsap.to(blobMaterial.uniforms.uPositionFrequency, { value: config.positionFrequency, duration: 1 })
+    if (config.timeFrequency !== undefined) gsap.to(blobMaterial.uniforms.uTimeFrequency, { value: config.timeFrequency, duration: 1 })
+    if (config.strength !== undefined) gsap.to(blobMaterial.uniforms.uStrength, { value: config.strength, duration: 1 })
+    if (config.wrappedPositionFrequency !== undefined) gsap.to(blobMaterial.uniforms.uWrappedPositionFrequency, { value: config.wrappedPositionFrequency, duration: 1 })
+    if (config.wrappedTimeFrequency !== undefined) gsap.to(blobMaterial.uniforms.uWrappedTimeFrequency, { value: config.wrappedTimeFrequency, duration: 1 })
+    if (config.wrappedStrength !== undefined) gsap.to(blobMaterial.uniforms.uWrappedStrength, { value: config.wrappedStrength, duration: 1 })
+
+    if (config.roughness !== undefined) gsap.to(blobMaterial, { roughness: config.roughness, duration: 1 })
+    if (config.metalness !== undefined) gsap.to(blobMaterial, { metalness: config.metalness, duration: 1 })
+    if (config.envMapIntensity !== undefined) gsap.to(blobMaterial, { envMapIntensity: config.envMapIntensity, duration: 1 })
+    if (config.clearcoat !== undefined) gsap.to(blobMaterial, { clearcoat: config.clearcoat, duration: 1 })
+    if (config.clearcoatRoughness !== undefined) gsap.to(blobMaterial, { clearcoatRoughness: config.clearcoatRoughness, duration: 1 })
+    if (config.transmission !== undefined) gsap.to(blobMaterial, { transmission: config.transmission, duration: 1 })
+
+    setTimeout(() => {
+        if (config.flatShading !== undefined) blobMaterial.flatShading = config.flatShading
+        if (config.wireframe !== undefined) blobMaterial.wireframe = config.wireframe
+        if (config.map !== undefined) {
+            blobMaterial.map = gradients[config.map]
+            activeGradient = config.map
+            blobMaterial.needsUpdate = true
+        }
+    }, 0.4)
+}
+
+function copyConfig() {
+    const config = {
+        positionFrequency: blobMaterial.uniforms.uPositionFrequency.value,
+        timeFrequency: blobMaterial.uniforms.uTimeFrequency.value,
+        strength: blobMaterial.uniforms.uStrength.value,
+        wrappedPositionFrequency: blobMaterial.uniforms.uWrappedPositionFrequency.value,
+        wrappedTimeFrequency: blobMaterial.uniforms.uWrappedTimeFrequency.value,
+        wrappedStrength: blobMaterial.uniforms.uWrappedStrength.value,
+
+        roughness: blobMaterial.roughness,
+        metalness: blobMaterial.metalness,
+        envMapIntensity: blobMaterial.envMapIntensity,
+        clearcoat: blobMaterial.clearcoat,
+        clearcoatRoughness: blobMaterial.clearcoatRoughness,
+        transmission: blobMaterial.transmission,
+        flatShading: blobMaterial.flatShading,
+        wireframe: blobMaterial.wireframe,
+        map: activeGradient,
+    }
+
+    navigator.clipboard.writeText(JSON.stringify(config))
+}
+
+
+function tick() {
+    uniforms.uTime.value += clock.getDelta()
+    renderer.render(scene, camera)
+
+    const loader = document.querySelector('#loader p')
+    if (loader) loader.innerText = `Loading: ${Math.round(loadingProgress)}%`
+
+    window.requestAnimationFrame(tick)
+}
