@@ -21,12 +21,12 @@ const blobs = [
         config: { "positionFrequency": 1, "timeFrequency": 0.4, "strength": 0.3, "wrappedPositionFrequency": 0.5, "wrappedTimeFrequency": 0.12, "wrappedStrength": 0.7, "roughness": 1, "metalness": 0, "envMapIntensity": 0.5, "clearcoat": 0, "clearcoatRoughness": 0, "transmission": 0, "flatShading": false, "wireframe": false, "map": "cosmicFusion" },
     },
     {
-        name: 'purpleMirror',
+        name: 'Purple Mirror',
         config: { "positionFrequency": 0.584, "timeFrequency": 0.519, "strength": 0.276, "wrappedPositionFrequency": 0.899, "wrappedTimeFrequency": 0.455, "wrappedStrength": 1.266, "roughness": 0, "metalness": 1, "envMapIntensity": 2, "clearcoat": 0, "clearcoatRoughness": 0, "transmission": 0, "flatShading": false, "wireframe": false, "map": "purpleRain" },
     },
     {
         name: 'Alien Goo',
-        config: {"positionFrequency":1.022,"timeFrequency":0.341,"strength":0.99,"wrappedPositionFrequency":0.378,"wrappedTimeFrequency":0.227,"wrappedStrength":0.341,"roughness":0.292,"metalness":0.73,"envMapIntensity":0.86,"clearcoat":1,"clearcoatRoughness":0,"transmission":0,"flatShading":false,"wireframe":false,"map":"rainbow"},
+        config: { "positionFrequency": 1.022, "timeFrequency": 0.341, "strength": 0.99, "wrappedPositionFrequency": 0.378, "wrappedTimeFrequency": 0.227, "wrappedStrength": 0.341, "roughness": 0.292, "metalness": 0.73, "envMapIntensity": 0.86, "clearcoat": 1, "clearcoatRoughness": 0, "transmission": 0, "flatShading": false, "wireframe": false, "map": "rainbow" },
     },
 ]
 
@@ -304,12 +304,13 @@ class Experience {
         gsap.to(this.material, { clearcoatRoughness: config.clearcoatRoughness, duration: 1 })
         gsap.to(this.material, { transmission: config.transmission, duration: 1 })
 
-        this.material.flatShading = config.flatShading
-        this.material.wireframe = config.wireframe
-        this.material.map = this.gradients[config.map]
-        this.activeGradient = config.map
-
-        this.material.needsUpdate = true
+        setTimeout(() => {
+            this.material.flatShading = config.flatShading
+            this.material.wireframe = config.wireframe
+            this.material.map = this.gradients[config.map]
+            this.activeGradient = config.map
+            this.material.needsUpdate = true
+        }, .4)
     }
 
     copyConfig = () => {
