@@ -32,7 +32,7 @@ const blobs = [
     },
 ]
 
-const DEBUG = true
+const DEBUG = false
 const debugObject = { copyConfig: copyConfig }
 
 let currentBlob = 0
