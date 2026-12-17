@@ -6,13 +6,13 @@
 
 @font-face {
   font-family: "space_grotesk";
-  src: url("./fonts/space-grotesk-400.woff") format("woff");
+  src: url("/fonts/space-grotesk-400.woff") format("woff");
   font-weight: 400;
 }
 
 @font-face {
   font-family: "space_grotesk";
-  src: url("./fonts/space-grotesk-500.woff") format("woff");
+  src: url("/fonts/space-grotesk-500.woff") format("woff");
   font-weight: 500;
 }
 
