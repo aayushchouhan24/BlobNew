@@ -5,14 +5,22 @@
 }
 
 @font-face {
-  font-family: "aften_screen";
-  src: url("./aften_screen.woff?#iefix");
+  font-family: "space_grotesk";
+  src: url("./fonts/space-grotesk-400.woff") format("woff");
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: "space_grotesk";
+  src: url("./fonts/space-grotesk-500.woff") format("woff");
+  font-weight: 500;
 }
 
 html,
 body {
   background-color: #141518;
-  font-family: "aften_screen";
+  font-family: "space_grotesk";
+  font-weight: 500;   /* page text stays medium; the editor panel uses 400 */
   overflow: hidden;
   width: 100vw;
   height: 100vh;
@@ -74,8 +82,30 @@ nav div {
 .circle {
   position: absolute;
   bottom: 7%;
-  left: 50%;
-  transform: translate(-50%, 0%);
+  left: calc(50% - 83px);
+  width: 166px;
+  height: 166px;
+  cursor: pointer;
+  border-radius: 50%;
+}
+
+.circle:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: 6px;
+}
+
+.ring text {
+  fill: #fff;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+}
+
+.circle .inner {
+  transition: transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.circle.hot .inner {
+  transform: scale(1.25) rotate(45deg);
 }
 
 .circle .inner {
@@ -123,5 +153,343 @@ nav div {
 @keyframes fadeIn {
   to {
     opacity: 1;
+  }
+}
+
+nav a {
+  font-size: 1.1rem;
+}
+
+body.editing .circle,
+body.editing .progress-bar,
+body.editing nav {
+  opacity: 0 !important;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+
+/* lil-gui injects its stylesheet after ours, so these need the extra .root to win */
+.lil-gui.root .title,
+.lil-gui.root .name,
+.lil-gui.root button {
+  font-weight: 400;
+}
+
+/* edit mode page chrome: back link top-left, card pill bottom-centre */
+.edit-back,
+.edit-card {
+  position: absolute;
+  z-index: 10;
+  font: inherit;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+body.editing .edit-back,
+body.editing .edit-card {
+  opacity: 1;
+  pointer-events: auto;
+}
+.edit-back {
+  top: 4.5vh;
+  left: 4.5vh;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 1.1rem;
+}
+.edit-back span {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.edit-card {
+  bottom: 4.5vh;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.75rem 2rem;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #000;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+.edit-card:hover {
+  background: #eee;
+}
+
+.lil-gui.root {
+  position: absolute;
+  top: auto !important;     /* lil-gui's auto-placement pins the panel to the top */
+  right: 16px !important;
+  bottom: 96px;
+  height: auto;
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+  z-index: 10;
+}
+
+/* editor panel: flat black, +/- folders, wide dark buttons
+   (lil-gui re-declares its variables on every folder, so they are set on folders too) */
+.lil-gui.root,
+.lil-gui.root .lil-gui {
+  --background-color: #000;
+  --text-color: #fff;
+  --title-background-color: #000;
+  --title-text-color: #fff;
+  --widget-color: #222;
+  --hover-color: #2e2e2e;
+  --focus-color: #383838;
+  --number-color: #fff;
+  --string-color: #fff;
+  --font-family: space_grotesk, sans-serif;
+  --font-size: 11px;
+  --input-font-size: 11px;
+  --padding: 5px;
+  --spacing: 6px;
+  --widget-height: 24px;
+  --title-height: 26px;
+  --name-width: 42%;
+  --folder-indent: 0px;
+  --scrollbar-color: #444;
+}
+.lil-gui.root {
+  width: 235px !important;
+  padding-bottom: 10px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+}
+.lil-gui .title {
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 400;
+}
+.lil-gui.root > .title {
+  font-size: 15px;
+  height: 34px;
+  line-height: 34px;
+  border-bottom: 1px solid #333;
+  margin-bottom: 6px;
+}
+.lil-gui .title::before {
+  display: none;
+}
+.lil-gui .title::after {
+  content: '+';
+  float: right;
+  font-size: 17px;
+  font-weight: 300;
+}
+.lil-gui:not(.closed) > .title::after {
+  content: '−';
+}
+.lil-gui .lil-gui > .title {
+  border: 0;
+  height: 26px;
+  line-height: 26px;
+  font-size: 12px;
+}
+.lil-gui .lil-gui,
+.lil-gui.root > .children > .lil-gui > .title {
+  border: 0 !important;
+}
+.lil-gui .slider .fill {
+  border-right-color: #fff;
+}
+.lil-gui input {
+  color: #fff;
+}
+.lil-gui .children {
+  padding: 0 8px;
+}
+.lil-gui .lil-gui .children {
+  padding-bottom: 8px;
+}
+.lil-gui .controller.function {
+  padding: 4px 8px;
+}
+.lil-gui .controller.function.first-action {
+  margin-top: 22px;
+}
+.lil-gui .controller.function.last-action {
+  margin-bottom: 22px;
+}
+.lil-gui .controller.function button {
+  height: 26px;
+  background: #222;
+  font-size: 11px;
+}
+.lil-gui .controller.function button:hover {
+  background: #2e2e2e;
+}
+.lil-gui .controller.function .name {
+  text-align: center;
+}
+
+#toast {
+  position: absolute;
+  bottom: 4.5vh;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 30;
+}
+
+#card {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 10, 12, 0.55);
+  backdrop-filter: blur(6px);
+  color: #fff;
+}
+
+#card[hidden] {
+  display: none;
+}
+
+#card .render-screen,
+#card.rendering .result {
+  display: none;
+}
+
+#card.rendering .render-screen {
+  display: grid;
+  place-items: center;
+  gap: 0.4rem;
+}
+
+#card .progress-ring {
+  width: 160px;
+  height: 160px;
+  transform: rotate(-90deg);
+}
+
+#card .progress-ring circle {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.15s linear;
+}
+
+#card .render-screen p {
+  font-size: 1.4rem;
+}
+
+#card .render-screen .percent {
+  font-size: 0.9rem;
+  opacity: 0.7;
+}
+
+#card .result {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+}
+
+#card img {
+  border-radius: 18px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+  height: min(64vh, 680px);
+  width: auto;
+  max-width: 92vw;
+  object-fit: contain;
+}
+
+#card .card-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  max-width: 92vw;
+}
+
+#card .card-form input {
+  font: inherit;
+  font-size: 0.95rem;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  padding: 0.5rem 1rem;
+  width: 11rem;
+}
+
+#card .card-form input::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+#card .card-form input:focus {
+  outline: none;
+  border-color: #fff;
+}
+
+#card .card-form button {
+  font: inherit;
+  font-size: 0.95rem;
+  color: #000;
+  background: #fff;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.5rem 1.1rem;
+  cursor: pointer;
+}
+
+#card .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: center;
+}
+
+#card .actions a,
+#card .actions button {
+  font: inherit;
+  font-size: 1rem;
+  color: #fff;
+  background: none;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  padding: 0.6rem 1.2rem;
+  cursor: pointer;
+}
+
+#card .actions a:hover,
+#card .actions button:hover {
+  background: #fff;
+  color: #000;
+}
+
+@media (max-width: 600px) {
+  .circle {
+    bottom: 12%;
+  }
+
+  .bottom,
+  nav a {
+    font-size: 0.85rem;
+  }
+
+  .edit-card {
+    bottom: calc(45vh + 12px);
+  }
+
+  .lil-gui.root {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100% !important;
+    max-height: 45vh;
   }
 }
